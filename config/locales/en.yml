@@ -296,6 +296,8 @@ en:
   field_author: Author
   field_created_on: Created
   field_updated_on: Updated
+  field_expires_on: Expiration date
+  field_last_used_on: Last used
   field_closed_on: Closed
   field_field_format: Format
   field_is_for_all: For all projects
@@ -490,6 +492,7 @@ en:
   setting_issue_done_ratio_issue_status: Use the issue status
   setting_start_of_week: Start calendars on
   setting_rest_api_enabled: Enable REST web service
+  setting_personal_access_token_max_lifetime: Maximum personal access token lifetime (days)
   setting_cache_formatted_text: Cache formatted text
   setting_default_notification_option: Default notification option
   setting_commit_logtime_enabled: Enable time logging
