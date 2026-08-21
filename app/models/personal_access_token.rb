@@ -19,6 +19,7 @@
 
 class PersonalAccessToken < ApplicationRecord
   include Redmine::I18n
+  include Redmine::SafeAttributes
 
   PREFIX = 'rmpat_'
 
@@ -36,6 +37,9 @@ class PersonalAccessToken < ApplicationRecord
 
   scope :active, lambda {where("#{table_name}.expires_on >= ?", User.current.today)}
   scope :sorted, lambda {order(:created_on => :desc)}
+
+  # The digest is assigned by build_with_secret and must never be mass assigned.
+  safe_attributes 'name', 'expires_on'
 
   def self.build_with_secret(user, attributes=nil)
     secret = "#{PREFIX}#{Redmine::Utils.random_hex(SECRET_BYTES)}"
