@@ -109,11 +109,13 @@ authenticating on the next request.
   by a named test so the behaviour is a decision rather than an accident.
 - **No scopes yet.** Every token carries the full permissions of its owner. Pillar 2
   of the ticket (scoped permissions) is deferred — see below.
-- **`?key=` still leaks into the log.** On 6.1.2, `config/application.rb:68` is
-  `config.filter_parameters += [:password]` — it does not include `:key`, so a
-  credential passed as a query parameter is written to `production.log` in plaintext.
-  That predates this work and now applies to PAT secrets too. Prefer the
-  `X-Redmine-API-Key` header. Deferred as a separate concern; the fix is one line.
+- **Credentials passed as `?key=` are no longer written to Redmine's log.** On
+  6.1.2, `config.filter_parameters` was `[:password]` alone, so a credential supplied
+  as a query parameter appeared in `production.log` in plaintext — a pre-existing
+  problem that this feature would have made worse. `:key` is now filtered. This only
+  protects Redmine's own log: a secret in a URL can still reach web server access
+  logs, proxy logs, browser history and `Referer` headers, so the
+  `X-Redmine-API-Key` header remains the better transport.
 - **Digest lookup is not constant-time**, and does not need to be: it is an indexed
   equality match on a SHA-256 hash of high-entropy input, not a comparison against a
   user-supplied secret.
@@ -127,7 +129,9 @@ authenticating on the next request.
   SHA-256 digest storage, uniqueness of name per user, throttled last-used tracking
 - `personal_access_token_max_lifetime` setting, English labels
 - Authentication on all three transports, with the legacy API key preserved
-- 29 tests: 17 unit, 12 integration
+- `:key` added to `config.filter_parameters`, so a credential passed as a request
+  parameter is no longer written to the log in plaintext
+- 33 tests: 21 unit, 12 integration
 
 ## What is deferred, and why
 
@@ -138,7 +142,6 @@ authenticating on the next request.
 | Audit logging (pillar 4) | Independent concern; Holger Just specifically asked for it as a separate patch. |
 | Admin panel over all users' tokens | Useful for governance, not needed to demonstrate the mechanism. |
 | Legacy key migration/retirement | Existing plaintext keys could be converted to digests without invalidating them, since lookup is by digest. Intentionally not done — retiring the legacy key is a policy decision for core, not a side effect of this change. |
-| `:key` in `filter_parameters` | Pre-existing, one line, belongs in its own commit. |
 | Rate limiting (pillar 3) | Out of scope — already converged upstream on another contributor's patch. |
 
 ## Assumptions
