@@ -1288,6 +1288,7 @@ en:
   text_are_you_sure: Are you sure?
   text_personal_access_token_shown_once: "Copy this token now. It is stored only as a hash and cannot be shown again."
   text_personal_access_token_max_lifetime: "A token may not be valid for more than %{count} days."
+  text_personal_access_token_max_lifetime_info: Maximum number of days a personal access token may be valid for. Set to 0 for no limit.
   text_journal_changed: "%{label} changed from %{old} to %{new}"
   text_journal_changed_no_detail: "%{label} updated"
   text_journal_set_to: "%{label} set to %{value}"

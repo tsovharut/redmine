@@ -300,4 +300,26 @@ class SettingsControllerTest < Redmine::ControllerTest
     assert_equal '1', Setting.mail_handler_enable_regex_delimiters
     assert_equal 'On .*, .* at .*, .* <.*<mailto:.*>> wrote:', Setting.mail_handler_body_delimiters
   end
+
+  def test_get_edit_api_tab_should_show_personal_access_token_max_lifetime
+    with_settings :personal_access_token_max_lifetime => '120' do
+      get :edit, :params => {:tab => 'api'}
+      assert_response :success
+
+      assert_select 'input[name=?][value=?]',
+                    'settings[personal_access_token_max_lifetime]', '120'
+    end
+  end
+
+  def test_post_edit_should_update_personal_access_token_max_lifetime
+    post :edit, :params => {
+      :tab => 'api',
+      :settings => {
+        :personal_access_token_max_lifetime => '30'
+      }
+    }
+
+    assert_redirected_to '/settings?tab=api'
+    assert_equal '30', Setting.personal_access_token_max_lifetime
+  end
 end
