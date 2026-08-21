@@ -100,6 +100,7 @@ class User < Principal
   has_one :preference, :dependent => :destroy, :class_name => 'UserPreference'
   has_one :atom_token, lambda {where "#{table.name}.action='feeds'"}, :class_name => 'Token'
   has_one :api_token, lambda {where "#{table.name}.action='api'"}, :class_name => 'Token'
+  has_many :personal_access_tokens, :dependent => :delete_all
   has_many :email_addresses, :dependent => :delete_all
   has_many :reactions, dependent: :delete_all
   belongs_to :auth_source
@@ -552,6 +553,16 @@ class User < Principal
 
   def self.find_by_api_key(key)
     Token.find_active_user('api', key)
+  end
+
+  # Returns the user owning the given API credential.
+  #
+  # Personal access tokens are tried first, then the legacy per-user API key so
+  # that existing integrations keep working. Values that do not carry the
+  # personal access token prefix are rejected without a query, so the legacy
+  # path costs no extra lookup.
+  def self.find_by_api_credential(key)
+    PersonalAccessToken.find_active_user(key) || find_by_api_key(key)
   end
 
   # Makes find_by_mail case-insensitive
