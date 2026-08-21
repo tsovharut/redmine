@@ -179,6 +179,8 @@ en:
   notice_email_error: "An error occurred while sending mail (%{value})"
   notice_feeds_access_key_reseted: Your Atom access key was reset.
   notice_api_access_key_reseted: Your API access key was reset.
+  notice_personal_access_token_created: Personal access token was successfully created.
+  notice_personal_access_token_revoked: Personal access token was revoked.
   notice_failed_to_save_issues: "Failed to save %{count} issue(s) on %{total} selected: %{ids}."
   notice_failed_to_save_time_entries: "Failed to save %{count} time entrie(s) on %{total} selected: %{ids}."
   notice_failed_to_save_members: "Failed to save member(s): %{errors}."
@@ -296,6 +298,8 @@ en:
   field_author: Author
   field_created_on: Created
   field_updated_on: Updated
+  field_expires_on: Expiration date
+  field_last_used_on: Last used
   field_closed_on: Closed
   field_field_format: Format
   field_is_for_all: For all projects
@@ -490,6 +494,7 @@ en:
   setting_issue_done_ratio_issue_status: Use the issue status
   setting_start_of_week: Start calendars on
   setting_rest_api_enabled: Enable REST web service
+  setting_personal_access_token_max_lifetime: Maximum personal access token lifetime (days)
   setting_cache_formatted_text: Cache formatted text
   setting_default_notification_option: Default notification option
   setting_commit_logtime_enabled: Enable time logging
@@ -1030,6 +1035,9 @@ en:
   label_api_access_key: API access key
   label_missing_api_access_key: Missing an API access key
   label_api_access_key_created_on: "API access key created %{value} ago"
+  label_personal_access_token_plural: Personal access tokens
+  label_personal_access_token_new: New personal access token
+  label_personal_access_token_expired: Expired
   label_profile: Profile
   label_subtask: Subtask
   label_subtask_plural: Subtasks
@@ -1215,6 +1223,7 @@ en:
   button_archive: Archive
   button_unarchive: Unarchive
   button_reset: Reset
+  button_revoke: Revoke
   button_rename: Rename
   button_change_password: Change password
   button_copy: Copy
@@ -1277,6 +1286,9 @@ en:
   text_users_bulk_destroy_confirm: 'To confirm, please enter "%{yes}" below.'
   text_workflow_edit: Select a role and a tracker to edit the workflow
   text_are_you_sure: Are you sure?
+  text_personal_access_token_shown_once: "Copy this token now. It is stored only as a hash and cannot be shown again."
+  text_personal_access_token_max_lifetime: "A token may not be valid for more than %{count} days."
+  text_personal_access_token_max_lifetime_info: Maximum number of days a personal access token may be valid for. Set to 0 for no limit.
   text_journal_changed: "%{label} changed from %{old} to %{new}"
   text_journal_changed_no_detail: "%{label} updated"
   text_journal_set_to: "%{label} set to %{value}"

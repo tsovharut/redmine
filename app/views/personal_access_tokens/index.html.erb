@@ -1,0 +1,63 @@
+<h2><%= l(:label_personal_access_token_plural) %></h2>
+
+<% if @secret %>
+<div class="box highlight">
+  <h3><%= l(:label_personal_access_token_new) %></h3>
+  <p><em class="info"><%= l(:text_personal_access_token_shown_once) %></em></p>
+  <pre id="personal-access-token-secret" class="autoscroll"><%= @secret %></pre>
+</div>
+<% end %>
+
+<div class="box">
+<% if @tokens.any? %>
+<table class="list personal_access_tokens">
+  <thead><tr>
+    <th><%= l(:field_name) %></th>
+    <th><%= l(:field_created_on) %></th>
+    <th><%= l(:field_expires_on) %></th>
+    <th><%= l(:field_last_used_on) %></th>
+    <th></th>
+  </tr></thead>
+  <tbody>
+<% @tokens.each do |token| %>
+  <tr class="<%= 'expired' if token.expired? %>">
+    <td class="name"><%= token.name %></td>
+    <td><%= format_date(token.created_on) %></td>
+    <td>
+      <%= format_date(token.expires_on) %>
+      <% if token.expired? %><em class="info">(<%= l(:label_personal_access_token_expired) %>)</em><% end %>
+    </td>
+    <td><%= token.last_used_on ? format_time(token.last_used_on) : content_tag('em', l(:label_none), :class => 'info') %></td>
+    <td class="buttons">
+      <%= delete_link my_personal_access_token_path(token), {}, l(:button_revoke) %>
+    </td>
+  </tr>
+<% end %>
+  </tbody>
+</table>
+<% else %>
+<p class="nodata"><%= l(:label_no_data) %></p>
+<% end %>
+</div>
+
+<h3><%= l(:label_personal_access_token_new) %></h3>
+
+<%= labelled_form_for @token, :url => my_personal_access_tokens_path, :html => {:method => :post} do |f| %>
+  <%= error_messages_for @token %>
+  <div class="box tabular">
+    <p><%= f.text_field :name, :size => 40, :required => true %></p>
+    <p>
+      <%= f.date_field :expires_on, :required => true %>
+      <% if PersonalAccessToken.max_lifetime_days > 0 %>
+        <em class="info"><%= l(:text_personal_access_token_max_lifetime, :count => PersonalAccessToken.max_lifetime_days) %></em>
+      <% end %>
+    </p>
+  </div>
+  <%= submit_tag l(:button_create) %>
+<% end %>
+
+<% content_for :sidebar do %>
+<%= render :partial => 'my/sidebar' %>
+<% end %>
+
+<% html_title(l(:label_personal_access_token_plural)) -%>

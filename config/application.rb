@@ -65,7 +65,9 @@ module RedmineApp
     config.encoding = "utf-8"
 
     # Configure sensitive parameters which will be filtered from the log file.
-    config.filter_parameters += [:password]
+    # :key covers the API credential accepted as a request parameter, which
+    # would otherwise be written to the log in plaintext.
+    config.filter_parameters += [:password, :key]
 
     config.action_mailer.perform_deliveries = false
 
