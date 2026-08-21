@@ -34,7 +34,7 @@ class PersonalAccessToken < ApplicationRecord
   validates_uniqueness_of :token_digest, :case_sensitive => true
   validate :validate_expires_on
 
-  scope :active, lambda {where("#{table_name}.expires_on >= ?", Date.today)}
+  scope :active, lambda {where("#{table_name}.expires_on >= ?", User.current.today)}
   scope :sorted, lambda {order(:created_on => :desc)}
 
   def self.build_with_secret(user, attributes=nil)
@@ -69,7 +69,7 @@ class PersonalAccessToken < ApplicationRecord
   end
 
   def expired?
-    expires_on.nil? || expires_on < Date.today
+    expires_on.nil? || expires_on < User.current.today
   end
 
   def touch_last_used
@@ -83,10 +83,11 @@ class PersonalAccessToken < ApplicationRecord
   def validate_expires_on
     return if expires_on.blank?
 
-    if expires_on < Date.today
-      errors.add(:expires_on, :greater_than_or_equal_to, :count => format_date(Date.today))
-    elsif (max = self.class.max_lifetime_days) > 0 && expires_on > Date.today + max
-      errors.add(:expires_on, :less_than_or_equal_to, :count => format_date(Date.today + max))
+    today = User.current.today
+    if expires_on < today
+      errors.add(:expires_on, :greater_than_or_equal_to, :count => format_date(today))
+    elsif (max = self.class.max_lifetime_days) > 0 && expires_on > today + max
+      errors.add(:expires_on, :less_than_or_equal_to, :count => format_date(today + max))
     end
   end
 end
