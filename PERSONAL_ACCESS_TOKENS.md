@@ -41,6 +41,7 @@ single new seam so that all existing credentials keep working unchanged.
 | Format | `rmpat_` + 40 hex characters | The prefix makes tokens recognisable to secret-scanning tools, and lets a value be rejected as "not a PAT" before any database query. |
 | Compatibility | PAT resolved first, legacy API key as fallback | Both live behind `User.find_by_api_credential`. A value without the prefix is rejected before any query is issued, so existing integrations follow the same code path as before and pay no extra lookup. |
 | Expiry | Mandatory, capped by an admin setting | `personal_access_token_max_lifetime` (days, default 365, `0` = no limit). Validated at creation, enforced in the `active` scope at authentication time. |
+| Management | Self-service page in *My account*, guarded by sudo mode | `reset_api_key` and `show_api_key` already require sudo mode, so minting a credential gets the same re-authentication as resetting one. Nothing about tokens is reachable from the administration panel, which keeps the feature squarely a user-owned credential. |
 
 ### Why not extend the OAuth2 provider
 
@@ -99,6 +100,26 @@ request does not cost a database write every time. The consequence is that
 **Revocation** is `destroy`. There is no soft-delete: a destroyed token stops
 authenticating on the next request.
 
+**Self-service management.** `PersonalAccessTokensController` serves the token list,
+the creation form and revocation at `my/personal_access_tokens`, linked from the
+*My account* sidebar. `create` and `destroy` are wrapped in `require_sudo_mode`, the
+same guard the existing `reset_api_key` and `show_api_key` actions use. The secret is
+rendered once, inline in the `create` response, and is never written to the session or
+the flash — that response is marked `no-store` so it does not linger in the browser
+cache. `safe_attributes` restricts mass assignment to `name` and `expires_on`, so
+`token_digest` cannot be set from request parameters. A user only ever sees and revokes
+their own tokens: every lookup is scoped through `User.current.personal_access_tokens`,
+so another user's id yields a 404 rather than an authorization error. The whole section
+returns 404 when the REST API is disabled, since the credential would have nothing to
+authenticate against.
+
+**Administration.** `personal_access_token_max_lifetime` is editable under
+*Administration → Settings → API*, directly beneath the REST API switch it depends on.
+The field is annotated in the interface because `0` meaning "no limit" is not
+inferable from the input itself. The cap is applied when a token is created and is
+deliberately not retroactive, so lowering it does not silently invalidate credentials
+that are already in use.
+
 ## Security properties and limits
 
 - **A PAT is not subject to two-factor authentication.** This is deliberate and
@@ -127,20 +148,22 @@ authenticating on the next request.
 - `personal_access_tokens` table and migration
 - `PersonalAccessToken` model — multiple named tokens per user, mandatory expiry,
   SHA-256 digest storage, uniqueness of name per user, throttled last-used tracking
-- `personal_access_token_max_lifetime` setting, English labels
 - Authentication on all three transports, with the legacy API key preserved
+- Self-service UI in *My account* — list, create with the secret shown once, revoke;
+  `create` and `destroy` guarded by sudo mode, hidden entirely when the REST API is off
+- `personal_access_token_max_lifetime` setting, editable under
+  *Administration → Settings → API*, with English labels throughout
 - `:key` added to `config.filter_parameters`, so a credential passed as a request
   parameter is no longer written to the log in plaintext
-- 33 tests: 21 unit, 12 integration
+- 46 tests: 21 unit, 13 functional, 12 integration
 
 ## What is deferred, and why
 
 | Deferred | Reason |
 |---|---|
-| Self-service UI in *My account* | The largest remaining piece. Tokens must currently be created from a console, which is a real gap for a feature whose premise is self-service. Would follow the `require_sudo_mode` precedent at `app/controllers/my_controller.rb:29`. |
 | Scoped permissions (pillar 2) | Depends on the OAuth scope machinery (`User#oauth_scope`, the `Role#allowed_to?` intersection). Also inherits an open upstream defect, #44271, where issue attribute editing bypasses the scope intersection. |
 | Audit logging (pillar 4) | Independent concern; Holger Just specifically asked for it as a separate patch. |
-| Admin panel over all users' tokens | Useful for governance, not needed to demonstrate the mechanism. |
+| Admin panel listing all users' tokens | The administrative *policy* — maximum lifetime — is implemented and editable. What is deferred is oversight: an admin cannot see or revoke another user's tokens. Useful for governance, not needed to demonstrate the mechanism, and it raises its own question of whether an admin should see credential metadata at all. |
 | Legacy key migration/retirement | Existing plaintext keys could be converted to digests without invalidating them, since lookup is by digest. Intentionally not done — retiring the legacy key is a policy decision for core, not a side effect of this change. |
 | Rate limiting (pillar 3) | Out of scope — already converged upstream on another contributor's patch. |
 
@@ -175,8 +198,12 @@ bundle install && bundle exec rake generate_secret_token && bundle exec rake db:
 ### Tests
 
 ```bash
-bundle exec rails test test/unit/personal_access_token_test.rb test/integration/api_test/personal_access_token_test.rb
+bundle exec rails test test/unit/personal_access_token_test.rb test/functional/personal_access_tokens_controller_test.rb test/integration/api_test/personal_access_token_test.rb
 ```
+
+On SQLite, run **one** test process at a time. Two concurrent `rails test` runs share
+`db/test.sqlite3` and produce a large crop of `SQLite3::BusyException: database is
+locked` errors that look exactly like real breakage but are not.
 
 Full suite — `6.1.2` is fully green, so any red is attributable to this change:
 
@@ -190,21 +217,22 @@ bundle exec rubocop app lib test
 
 ### By hand
 
-Start the server and enable the REST API under
-*Administration → Settings → API*, then mint a token from the console:
-
 ```bash
-bundle exec rails console
+bundle exec rails server
 ```
 
-```ruby
-user = User.find_by_login('admin')
-token, secret = PersonalAccessToken.build_with_secret(user, :name => 'demo', :expires_on => Date.today + 30)
-token.save!
-puts secret        # rmpat_... shown once; only the digest is stored
-```
+Enable the REST API under *Administration → Settings → API*. The **maximum personal
+access token lifetime** field sits directly below it — leave it at 365, or set it to
+`0` to allow any expiration date.
 
-All three transports accept it:
+Then go to *My account*. The sidebar has a **Personal access tokens** link showing
+how many are active. On that page, give a token a name and an expiration date and
+create it: Redmine will ask you to confirm your password (sudo mode), then display
+the secret **once**. Reloading the page does not show it again — only the digest was
+stored. The same page lists the tokens with their creation, expiration and last-used
+dates, and revokes any of them.
+
+Copy the secret into `$SECRET`. All three transports accept it:
 
 ```bash
 curl -H "X-Redmine-API-Key: $SECRET" http://localhost:3000/users/current.json
@@ -218,11 +246,13 @@ curl -u "$SECRET:X" http://localhost:3000/users/current.json
 curl "http://localhost:3000/users/current.json?key=$SECRET"
 ```
 
-Expiring it revokes access immediately:
+Revoking the token from *My account* makes the same request return `401` on the next
+call. Expiry cannot be demonstrated through the form, which rejects a past date, so
+force it from the console instead:
 
 ```ruby
 PersonalAccessToken.last.update_column(:expires_on, Date.today - 1)
 ```
 
-The same request now returns `401`, while the user's legacy API key — visible under
-*My account* — continues to work.
+That request now returns `401` too, while the user's legacy API key — still visible
+under *My account* — continues to work.
